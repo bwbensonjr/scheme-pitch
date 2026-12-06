@@ -21,7 +21,7 @@
 ;; padding rule cannot see it. That is the whole reason recognition is by shared
 ;; column, and `run-recognized-whole` below is the test that says so.
 (import
-  (scheme base)
+  (except (scheme base) newline)
   (scheme file)
   (pitch align)
   (pitch format)

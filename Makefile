@@ -32,9 +32,9 @@ EMIT_TEST_PROGRAMS := test-sequence test-table test-error \
                       test-cli-r7rs test-text-files-r7rs
 EMIT_EXECUTABLE_TESTS := $(filter-out test-text-files-r7rs,$(EMIT_TEST_PROGRAMS))
 
-.PHONY: help test pitch-run pitch-build self-format self-check real-host-test door-parity no-chez-smoke install-test emit-preflight emit-tests-build emit-tests-run emit-text-files-test audit-r7rs audit-invariants reader-generate reader-check \
+.PHONY: help test version-stamp pitch-run pitch-build self-format self-check real-host-test door-parity no-chez-smoke install-test emit-preflight emit-tests-build emit-tests-run emit-text-files-test audit-r7rs audit-invariants reader-generate reader-check \
         oracle-datum oracle-layout vendor-diff vendor-verify install uninstall format format-check \
-        bench bench-corpus bench-corpus-verify
+        bench bench-corpus bench-corpus-verify release-check
 
 help:
 	@echo "test           run the complete Emit application verification matrix"
@@ -65,10 +65,16 @@ help:
 	@echo "bench-corpus-verify  fail if tests/bench/ no longer matches that recipe"
 	@echo "vendor-diff    show pitch's changes to laesare's reader"
 	@echo "vendor-verify  check vendor/laesare/ still matches $(LAESARE_TAG)"
+	@echo "release-check  is VERSION releasable? (tools/release.sh check)"
+
+# The build's identity: build/version.sld defines (pitch version) from VERSION
+# and the source commit. The script rewrites it only when its content changes.
+version-stamp:
+	@sh tools/stamp-version.sh
 
 # Every Emit compilation target depends on this gate. Keeping the probe in one
 # script also lets CI exercise missing and older compiler diagnostics directly.
-emit-preflight:
+emit-preflight: version-stamp
 	@EMIT='$(EMIT)' EMIT_MANIFEST='$(EMIT_MANIFEST)' \
 	  sh tools/check-emit-prerequisites.sh
 
@@ -90,7 +96,7 @@ emit-text-files-test: emit-preflight
 	@sh tests/test-text-files.sh
 
 pitch-run: emit-preflight
-	@$(EMIT) run $(PITCH_PROGRAM) --manifest $(PITCH_MANIFEST) -- $(PITCH_ARGS)
+	@$(EMIT) run --manifest $(PITCH_MANIFEST) $(PITCH_PROGRAM) $(PITCH_ARGS)
 
 pitch-build: build/pitch
 
@@ -148,6 +154,8 @@ test: audit-r7rs audit-invariants reader-check emit-tests-run pitch-build
 	@sh tests/test-door-parity.sh
 	@sh tests/test-no-chez.sh
 	@sh tests/test-install.sh
+	@sh tests/test-emit-preflight.sh
+	@sh tests/test-release.sh
 	@$(MAKE) --no-print-directory self-check
 	@$(MAKE) --no-print-directory vendor-verify
 
@@ -180,6 +188,11 @@ uninstall:
 # taken in the same run, which cancels most machine-level variance.
 bench: build/pitch
 	@sh tools/bench.sh
+
+# Release readiness: VERSION advances over every tag, its changelog section
+# exists, and no application source spells the version. Writes nothing.
+release-check:
+	@sh tools/release.sh check
 
 bench-corpus:
 	@sh tools/generate-bench-corpus.sh

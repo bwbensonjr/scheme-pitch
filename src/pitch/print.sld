@@ -55,7 +55,7 @@
 (define-library (pitch print)
 (export cst->document compound-shape)
 (import
-  (scheme base)
+  (except (scheme base) newline)
   (scheme case-lambda)
   (pitch cst)
   (pitch doc)

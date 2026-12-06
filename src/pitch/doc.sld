@@ -35,10 +35,12 @@
 ;; These are computed at construction, stored as a set of fullness indexes, and let the
 ;; resolver reject a hopeless branch without descending into it.
 ;;
-;; NAME COLLISION. `newline` here shadows the one in (scheme write).
-;; (scheme base) does not export `newline`, so a library that only builds
-;; documents has no conflict; only a file that also does console I/O does, and
-;; R6RS reports that at import time with an obvious fix. Renaming the
+;; NAME COLLISION. `newline` here shadows the output procedure that R7RS
+;; (scheme base) exports. This library's own definition takes precedence over
+;; the import, but a library importing both (scheme base) and (pitch doc) sees
+;; two bindings and the module system reports the conflict at import time with
+;; an obvious fix: `(except (scheme base) newline)`, as (pitch layout) and
+;; (pitch print) do. Renaming the
 ;; constructor to dodge a collision the module system already reports precisely
 ;; would trade a clear error for a name that no longer matches the paper.
 

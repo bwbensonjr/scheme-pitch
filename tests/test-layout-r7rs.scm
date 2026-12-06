@@ -18,7 +18,7 @@
 ;; expressing the same layout problem three ways, at the two page widths where
 ;; the answers differ.
 (import
-  (scheme base)
+  (except (scheme base) newline)
   (pitch doc)
   (pitch cost)
   (pitch layout)

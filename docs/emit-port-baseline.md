@@ -1,5 +1,27 @@
 # Emit port baseline
 
+## Current floor: Emit 0.18.0
+
+The minimum supported Emit is now 0.18.0 (change
+`establish-versioned-releases`, issue #20). That release narrowed
+`(scheme base)` and `(scheme char)` to exactly the names R7RS-small defines and
+moved Emit's extensions into `(emit base)` and `(emit char)`. Pitch imports what
+it uses from them by name:
+
+| library | names | from |
+|---|---|---|
+| `(pitch table)` | the hash-table operations | `(emit base)` |
+| `(pitch datum)` | `list->bytevector` | `(emit base)` |
+| `(pitch reader)`, generated | `list->bytevector`, `char-general-category` | `(emit base)`, `(emit char)` |
+
+The reader imports `(emit base)` through `only` because `(emit base)` also
+exports `fold-left`, which collides with `(pitch sequence)`'s.
+`tools/check-emit-prerequisites.sh` probes both libraries and names 0.18.0 when
+they are missing. The revision baseline below is the port's original record and
+is kept as history.
+
+## Original port baseline
+
 The selected Emit prerequisite revision is
 `41c6f43cd60d205230bc2771d2acc7a5142e0826`. The revision is the `main`
 tip of the adjacent Emit checkout used for the port baseline and is the first

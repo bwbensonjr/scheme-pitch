@@ -32,7 +32,7 @@
 (export
   run-cli make-host host? host-read-file host-write-file host-rename-file
   host-list-directory host-directory? host-symbolic-link? host-file-exists? host-stdin
-  host-stdout host-stderr pitch-version)
+  host-stdout host-stderr pitch-version pitch-commit version-line)
 (import
   (scheme base)
   (pitch config)
@@ -40,7 +40,8 @@
   (pitch error)
   (pitch format)
   (pitch reader)
-  (pitch sequence))
+  (pitch sequence)
+  (pitch version))
 (begin
 
   (define-syntax let-values
@@ -48,7 +49,17 @@
       ((_ (((name ...) producer)) body ...)
         (call-with-values (lambda () producer) (lambda (name ...) body ...)))))
 
-  (define pitch-version "0.1.0")
+  ;; The version and commit come from (pitch version), which the build writes
+  ;; from VERSION and the source checkout; no source file spells the version.
+  ;; The line's shape is fixed, because a downstream pin parses it:
+  ;;
+  ;;   pitch 0.2.0 (9f57119)        a clean build
+  ;;   pitch 0.2.0 (9f57119-dirty)  uncommitted tracked changes
+  ;;   pitch 0.2.0                  no Git metadata at build time
+  (define (version-line version commit)
+    (if commit
+        (string-append "pitch " version " (" commit ")\n")
+        (string-append "pitch " version "\n")))
 
   ;;; The host
   ;;
@@ -292,7 +303,8 @@
         ;; The explicit request, and it succeeds: standard output, status 0, no
         ;; file read even when operands are also given.
         ((help) (emit-usage (host-stdout host)) status-ok)
-        ((version) (emit (host-stdout host) "pitch " pitch-version "\n") status-ok)
+        ((version) (emit (host-stdout host) (version-line pitch-version pitch-commit))
+                   status-ok)
         ;; The same text as `help`, on the other stream, with the other status.
         ;; That contrast is the entire reason both spellings exist. An invocation
         ;; carrying no operand is overwhelmingly a script whose file list came out

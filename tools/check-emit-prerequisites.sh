@@ -4,12 +4,12 @@ set -u
 
 emit_command=${EMIT:-emit}
 emit_manifest=${EMIT_MANIFEST:-}
-required_revision=41c6f43cd60d205230bc2771d2acc7a5142e0826
+required_version=0.18.0
 
 fail () {
   echo "pitch: Emit prerequisite check failed" >&2
-  echo "pitch: required revision: $required_revision or newer" >&2
-  echo "pitch: required capabilities: explicit project-manifest chaining, stable string output ports, make-eq-hash-table, and (emit filesystem) exporting directory-list, file-directory?, file-symbolic-link?, and replace-file" >&2
+  echo "pitch: required Emit: $required_version or newer" >&2
+  echo "pitch: required capabilities: explicit project-manifest chaining, stable string output ports, make-eq-hash-table, (emit base), (emit char), and (emit filesystem) exporting directory-list, file-directory?, file-symbolic-link?, and replace-file" >&2
   if [ "$#" -gt 0 ] && [ -n "$1" ]; then
     echo "pitch: $1" >&2
   fi
@@ -23,18 +23,18 @@ fi
 if [ -n "$emit_manifest" ]; then
   probe_output=$(
     printf '%s\n' \
-      '(import (scheme base) (scheme case-lambda) (scheme char) (scheme process-context) (scheme write) (emit filesystem))' \
+      '(import (scheme base) (scheme case-lambda) (scheme char) (scheme process-context) (scheme write) (only (emit base) make-eq-hash-table) (only (emit char) char-general-category) (emit filesystem))' \
       '(define choose (case-lambda (() #t) (args #f)))' \
       '(define retained (open-output-string))' \
       '(do ((index 0 (+ index 1))) ((= index 8)) (open-output-string))' \
       '(write-string "stable" retained)' \
       '(and (choose) (string=? (get-output-string retained) "stable") (char-alphabetic? #\x03bb) (eq? (char-general-category #\x2003) (quote Zs)) (pair? (command-line)) (procedure? write-shared) (procedure? make-eq-hash-table) (procedure? directory-list) (procedure? file-directory?) (procedure? file-symbolic-link?) (procedure? replace-file))' \
-    | EMIT_VERBOSITY=quiet "$emit_command" run - --manifest "$emit_manifest" 2>&1
+    | EMIT_VERBOSITY=quiet "$emit_command" run --manifest "$emit_manifest" - 2>&1
   )
 else
   probe_output=$(
     printf '%s\n' \
-      '(import (scheme base) (scheme case-lambda) (scheme char) (scheme process-context) (scheme write) (emit filesystem))' \
+      '(import (scheme base) (scheme case-lambda) (scheme char) (scheme process-context) (scheme write) (only (emit base) make-eq-hash-table) (only (emit char) char-general-category) (emit filesystem))' \
       '(define choose (case-lambda (() #t) (args #f)))' \
       '(define retained (open-output-string))' \
       '(do ((index 0 (+ index 1))) ((= index 8)) (open-output-string))' \
@@ -70,8 +70,8 @@ printf '%s\n' \
   >"$manifest_probe_dir/emit-libs.scm"
 
 manifest_run_output=$(EMIT_VERBOSITY=quiet "$emit_command" run \
-  "$manifest_probe_dir/probe.scm" \
-  --manifest "$manifest_probe_dir/emit-libs.scm" 2>&1)
+  --manifest "$manifest_probe_dir/emit-libs.scm" \
+  "$manifest_probe_dir/probe.scm" 2>&1)
 manifest_run_status=$?
 if [ "$manifest_run_status" -ne 0 ] || [ "$manifest_run_output" != "#t" ]; then
   fail "explicit project-manifest run probe failed: $manifest_run_output"

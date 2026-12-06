@@ -14,8 +14,9 @@
    annotation-stripped annotation-source
    annotation-source->condition source-condition?
    source-filename source-line source-column)
-  (import (scheme base) (scheme char) (pitch error)
-    (pitch sequence) (pitch table))
+  (import (scheme base) (only (emit base) list->bytevector)
+    (only (emit char) char-general-category) (scheme char)
+    (pitch error) (pitch sequence) (pitch table))
   (begin
     (define-syntax pitch-let-values
       (syntax-rules ()

@@ -18,8 +18,8 @@ make pitch-build                    # standalone build/pitch executable
 make install PREFIX=~/.local        # relocatable launcher and private executable
 ```
 
-Building requires Emit revision
-`41c6f43cd60d205230bc2771d2acc7a5142e0826` or newer. The prerequisite includes
+Building requires Emit 0.18.0 or newer, the first release that provides Emit's
+extensions as `(emit base)` and `(emit char)`. The prerequisite includes
 the ordinary `(emit filesystem)` library used only by the real host adapter for
 directory inspection, symlink classification, and atomic replacement. The
 standalone executable and installed command require neither Chez nor Racket.
@@ -53,7 +53,7 @@ pitch -                     format standard input to standard output
 | `--width N` | override the configured page width |
 | `--dialect D` | override the configured dialect with `common`, `r6rs`, or `r7rs` |
 | `--help` | usage, on standard output |
-| `--version` | version, on standard output |
+| `--version` | `pitch X.Y.Z (COMMIT)` on standard output; see [Versions and releases](#versions-and-releases) |
 
 | Exit | Meaning |
 |---|---|
@@ -328,6 +328,71 @@ incompatible arguments — and it is what forces the table to be
 dialect-parameterized rather than a single union map. Under the default it has no
 entry and falls back to the generic shape, which is the honest answer until pitch
 can tell which standard it is looking at.
+
+## Versions and releases
+
+`VERSION` holds the release version and is the only place it is written. The
+build stamps it, together with the source commit, into a generated
+`(pitch version)` library, so every build identifies itself:
+
+```
+$ pitch --version
+pitch 0.2.0 (1a2b3c4)
+```
+
+The commit carries `-dirty` when the build had uncommitted changes to tracked
+files, and is omitted when the build had no Git metadata at all, as from a
+source archive: `pitch 0.2.0`. The commit moves on every commit, so a downstream
+project that pins a formatter can name exactly the one that produced its tree,
+whether or not anyone remembered to bump the version.
+
+**For a formatter, the output is the compatibility surface.** Before 1.0:
+
+| Change | Bump |
+|---|---|
+| Any change to formatted output, for any input at any width | minor |
+| A command-line or configuration change | minor |
+| Anything else that ships: cost, diagnostics, build compatibility | patch |
+| Docs, tests, or OpenSpec planning only | none |
+
+A release takes one bump, at the highest level anything in it warrants. A minor
+release means "expect relayout"; a patch release promises that every output byte
+is unchanged. Whether output changed is decided by comparison, not by judgment:
+
+```
+tools/release.sh layout OLD-PITCH   # build/pitch against an older build
+```
+
+formats the bench corpus, the fixtures, and pitch's own sources and tests at
+widths 20, 40 and 88 with both, and reports `identical` or each pair that
+differs.
+
+`CHANGELOG.md` has one section per release, newest first. Each says whether
+layout changed and names the issues it fixes.
+
+### Making a release
+
+The `pitch-release` agent skill (`.claude/skills/pitch-release/`) drives these
+steps; they are equally usable by hand.
+
+1. On the change's branch, write `VERSION` and its `## X.Y.Z` changelog section,
+   then run `tools/release.sh check` (or `make release-check`). It requires the
+   version to advance over every `v*` tag, a nonempty changelog section, and no
+   version literal under `src/pitch/`.
+2. Run `make test`, plus `make oracle-layout` and `make bench` when the change
+   touches layout or cost. Sync and archive the OpenSpec change. Open one pull
+   request carrying the implementation, the specs, the archive, `VERSION`, and
+   the changelog.
+3. After the pull request merges, tag the merge commit:
+
+   ```
+   tools/release.sh tag SHA       # annotated vX.Y.Z, pushed, plus the GitHub release
+   tools/release.sh status        # where the newest version stands
+   ```
+
+   `tag` refuses a commit not on `main`, and is safe to rerun: a tag already at
+   that commit is reported, not recreated. A published tag is never moved and a
+   published release is never replaced; a defect is fixed by the next version.
 
 ## Repository layout
 

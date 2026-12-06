@@ -106,46 +106,71 @@
 
   ;;; The pipeline
 
+  ;; Stages 1 to 3.5: everything that needs the tree, the document or the
+  ;; resolver's memo tables. It returns either a refusal, or only the aligned
+  ;; text and the taint flag -- a string and a boolean -- so that when it
+  ;; returns, nothing built from the source is still referenced.
+  ;;
+  ;; That is a cost decision, not a correctness one. The checks re-tokenize and
+  ;; re-parse both texts and allocate accordingly, and the collector marks the
+  ;; live heap on every cycle. Run while the document and memo tables were still
+  ;; in scope, verification paid to mark them over and over: issue #15's
+  ;; residual, measured in the reduce-formatting-cost change as collector time
+  ;; scaling with the live heap. The texts check-output receives are exactly
+  ;; the ones it received before, so verification is unchanged in kind and in
+  ;; strength; only what it has to step over is smaller.
+  ;;
+  ;;   (values 'refused format-result)
+  ;;   (values 'rendered (cons aligned-text tainted?))
+  (define (render source filename table width)
+    (let-values (((tree diagnostics) (parse-source source filename)))
+      (cond
+        ;; Stage 1. A tree is clean exactly when its diagnostics list is empty,
+        ;; and an unclean one is refused rather than repaired.
+        ((not (null? diagnostics))
+          (values 'refused (make-format-result 'unclean-parse diagnostics #f)))
+        (else
+          (let ((foreign (find-foreign-token (cst-tokens tree))))
+            (cond
+              ;; Stage 2.
+              (foreign
+                (values 'refused
+                        (make-format-result 'unsupported-line-ending foreign #f)))
+              (else
+                ;; Stage 3. A document with no layout at all raises out of
+                ;; (pitch layout), and is deliberately not caught: that is a bug
+                ;; in the translation, not a property of the input, and turning
+                ;; it into a status would hide it.
+                (let-values (((output result) (layout (cst->document tree table)
+                                                      (default-cost-factory width))))
+                  ;; Stage 3.5. Trailing comments the source aligned are put
+                  ;; back at a column derived from the code as reflowed. The
+                  ;; source text is an input because the alignment is only
+                  ;; visible there; the width is the same one layout used, so a
+                  ;; run is never aligned into an overflow the cost model did
+                  ;; not price.
+                  (values 'rendered
+                          (cons (align-trailing-comments source output width)
+                                (layout-result-tainted? result)))))))))))
+
   (define (format-source source filename config)
     (unless (resolved-config? config)
       (error 'format-source "Expected a resolved configuration" config))
-    (let ((width (config-width config))
-          (table (config-style-table config (config-dialect config))))
-      (let-values (((tree diagnostics) (parse-source source filename)))
-        (cond
-          ;; Stage 1. A tree is clean exactly when its diagnostics list is empty,
-          ;; and an unclean one is refused rather than repaired.
-          ((not (null? diagnostics))
-            (values #f (make-format-result 'unclean-parse diagnostics #f)))
-          (else
-            (let ((foreign (find-foreign-token (cst-tokens tree))))
-              (cond
-                ;; Stage 2.
-                (foreign
-                  (values #f (make-format-result 'unsupported-line-ending foreign #f)))
-                (else
-                  ;; Stage 3. A document with no layout at all raises out of
-                  ;; (pitch layout), and is deliberately not caught: that is a bug
-                  ;; in the translation, not a property of the input, and turning
-                  ;; it into a status would hide it.
-                  (let-values (((output result) (layout (cst->document tree table)
-                                                        (default-cost-factory width))))
-                    (let ((tainted? (layout-result-tainted? result))
-                          ;; Stage 3.5. Trailing comments the source aligned are
-                          ;; put back at a column derived from the code as
-                          ;; reflowed. The source text is an input because the
-                          ;; alignment is only visible there; the width is the
-                          ;; same one layout used, so a run is never aligned into
-                          ;; an overflow the cost model did not price.
-                          (aligned (align-trailing-comments source output width)))
-                      ;; Stage 4. Two texts: the one that came in, and the one
-                      ;; about to be returned. Never the tree either was built
-                      ;; from, and never a text some later stage will still touch.
-                      (let-values (((ok? layer detail) (check-output source aligned)))
-                        (if ok?
-                            (values aligned (make-format-result 'ok #f tainted?))
-                            (values #f
-                                    (make-format-result
-                                      'check-failed
-                                      (if layer (cons layer detail) detail)
-                                      tainted?))))))))))))))))
+    (let-values (((kind payload)
+                   (render source
+                           filename
+                           (config-style-table config (config-dialect config))
+                           (config-width config))))
+      (if (eq? kind 'refused)
+          (values #f payload)
+          (let ((aligned (car payload)) (tainted? (cdr payload)))
+            ;; Stage 4. Two texts: the one that came in, and the one about to be
+            ;; returned. Never the tree either was built from, and never a text
+            ;; some later stage will still touch.
+            (let-values (((ok? layer detail) (check-output source aligned)))
+              (if ok?
+                  (values aligned (make-format-result 'ok #f tainted?))
+                  (values #f
+                          (make-format-result 'check-failed
+                                              (if layer (cons layer detail) detail)
+                                              tainted?))))))))))

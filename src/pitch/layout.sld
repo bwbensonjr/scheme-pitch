@@ -69,7 +69,7 @@
   layout pretty-format layout-result? layout-result-tainted? layout-result-cost
   layout-failure?)
 (import
-  (scheme base)
+  (except (scheme base) newline)
   (scheme case-lambda)
   (pitch cost)
   (pitch doc)
