@@ -191,9 +191,11 @@ cmd_layout () {
 
 cmd_tag () {
   [ "$#" -eq 1 ] || die "tag needs exactly one commit"
+  # Fetch before resolving: the commit to tag is normally a merge commit made
+  # on the remote, which a local clone has not seen until it fetches.
+  git fetch --quiet "$remote" main --tags || die "could not fetch $remote"
   sha=$(git rev-parse --verify --quiet "$1^{commit}") || die "not a commit: $1"
 
-  git fetch --quiet "$remote" main --tags || die "could not fetch $remote"
   git merge-base --is-ancestor "$sha" "$remote/main" ||
     die "refusing to tag $sha: it is not reachable from $remote/main"
 

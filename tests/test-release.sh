@@ -122,8 +122,16 @@ grep -q 'not reachable from origin/main' "$fixture_dir/out" ||
 [ ! -f "$GH_STUB_STATE" ] || fail "a refused tag published a release"
 git -C "$p" switch --quiet main
 
-# A merged commit is tagged, pushed, and released.
-merged=$(git -C "$p" rev-parse HEAD)
+# A merged commit is tagged, pushed, and released. It is made the way a merge
+# on GitHub arrives: in another clone, pushed to the remote, and never seen by
+# the repository doing the tagging until tag fetches it.
+git clone --quiet "$fixture_dir/remote.git" "$fixture_dir/merger"
+commit "$fixture_dir/merger" "merge pull request"
+git -C "$fixture_dir/merger" push --quiet origin main
+merged=$(git -C "$fixture_dir/merger" rev-parse HEAD)
+if git -C "$p" cat-file -e "$merged^{commit}" 2>/dev/null; then
+  fail "the fixture's merge commit is already local; the test proves nothing"
+fi
 sh "$p/tools/release.sh" tag "$merged" > "$fixture_dir/out" 2>&1 ||
   fail "a merged commit was not tagged: $(cat "$fixture_dir/out")"
 [ "$(git -C "$p" rev-parse 'v0.2.0^{commit}')" = "$merged" ] || fail "the tag is not at the merge commit"
@@ -143,9 +151,9 @@ grep -q 'already at' "$fixture_dir/out" || fail "a rerun did not report the exis
   fail "a rerun published a second release"
 
 # An existing tag at a different commit is a failure, and the tag stays put.
-commit "$p" "later work, VERSION unchanged"
-git -C "$p" push --quiet origin main
-later=$(git -C "$p" rev-parse HEAD)
+commit "$fixture_dir/merger" "later work, VERSION unchanged"
+git -C "$fixture_dir/merger" push --quiet origin main
+later=$(git -C "$fixture_dir/merger" rev-parse HEAD)
 if sh "$p/tools/release.sh" tag "$later" > "$fixture_dir/out" 2>&1; then
   fail "a tag was moved to a different commit"
 fi
