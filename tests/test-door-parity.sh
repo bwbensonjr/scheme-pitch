@@ -73,8 +73,8 @@ invoke () {
 
   set +e
   if [ "$door" = dev ]; then
-    EMIT_VERBOSITY=quiet emit run "$repo/src/pitch/main.scm" \
-      --manifest "$repo/emit-libs.scm" -- "$@" \
+    EMIT_VERBOSITY=quiet emit run --manifest "$repo/emit-libs.scm" \
+      "$repo/src/pitch/main.scm" "$@" \
       <"$fixture_dir/$name.stdin" >"$stdout_path" 2>"$stderr_path"
   else
     "$repo/build/pitch" "$@" \
@@ -103,5 +103,15 @@ for name in help version stdin stdout check in-place config-error malformed mult
     fail "$name filesystem effects differ"
   echo "test-door-parity: $name ok"
 done
+
+# Equal is not enough: both doors must report the stamped release, not merely
+# agree with each other.
+version_line=$(cat "$fixture_dir/aot-version.stdout")
+case $version_line in
+  "pitch $(cat "$repo/VERSION") ("*")") ;;
+  "pitch $(cat "$repo/VERSION")") ;;
+  *) fail "--version does not report VERSION: $version_line" ;;
+esac
+echo "test-door-parity: version is $version_line"
 
 echo "test-door-parity: ok"

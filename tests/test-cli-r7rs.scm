@@ -347,9 +347,14 @@
 
 (let ((r (run-files '("--version") '())))
   (test-equal 0 (run-status r))
-  (test-assert (string-contains? (run-out r) "pitch"))
+  (test-equal (version-line pitch-version pitch-commit) (run-out r))
   (test-equal "" (run-err r))
   (test-equal '() (read-paths (run-fs r))))
+
+;; The line's shape is fixed, because a downstream version pin parses it.
+(test-equal "pitch 0.2.0 (9f57119)\n" (version-line "0.2.0" "9f57119"))
+(test-equal "pitch 0.2.0 (9f57119-dirty)\n" (version-line "0.2.0" "9f57119-dirty"))
+(test-equal "pitch 0.2.0\n" (version-line "0.2.0" #f))
 
 ;; Help wins over operands, and reads nothing.
 (let ((r (run-files '("--help" "a.sls") (list (cons "a.sls" ugly)))))

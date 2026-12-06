@@ -27,16 +27,23 @@ mkdir -p "$project/src/pitch" "$project/tools" "$prefix/bin"
 
 # Only the maintained Emit application inputs are staged. This prevents the
 # test from succeeding through an accidental dependency on the real checkout.
-cp "$repo/Makefile" "$repo/emit-libs.scm" "$project/"
+cp "$repo/Makefile" "$repo/emit-libs.scm" "$repo/VERSION" "$project/"
 cp "$repo"/src/pitch/*.sld "$project/src/pitch/"
 cp "$repo/src/pitch/main.scm" "$repo/src/pitch/default-config.scm" \
   "$project/src/pitch/"
-cp "$repo/tools/check-emit-prerequisites.sh" "$project/tools/"
+cp "$repo/tools/check-emit-prerequisites.sh" "$repo/tools/stamp-version.sh" "$project/tools/"
 
 make -C "$project" install PREFIX="$prefix" EMIT=emit
 [ -x "$prefix/bin/pitch" ]
 [ -x "$prefix/libexec/pitch/pitch" ]
 [ -f "$prefix/libexec/pitch/default-config.scm" ]
+
+# The staged project is not a Git work tree, like a build from a source
+# archive: the installed command reports the version alone.
+[ "$("$prefix/bin/pitch" --version)" = "pitch $(cat "$repo/VERSION")" ] || {
+  echo "test-install: a build without Git metadata reported: $("$prefix/bin/pitch" --version)" >&2
+  exit 1
+}
 
 # Moving the complete staged checkout also moves its build directory. The
 # installed launcher and config must remain sufficient from an unrelated cwd.
