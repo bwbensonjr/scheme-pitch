@@ -4,7 +4,7 @@
   make-symbol-table make-integer-table make-identity-table table? table-ref table-set!
   table-update! table-delete! table-contains? table-size table-keys table-entries
   table-copy)
-(import (scheme base))
+(import (scheme base) (emit base))
 (begin
   (define-record-type <table> (make-table kind storage) table?
     (kind table-kind)

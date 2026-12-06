@@ -9,7 +9,7 @@
 ;; it would not be. What each terminal *renders as* is tested in
 ;; tests/test-print-r7rs.scm, against real output.
 (import
-  (scheme base)
+  (except (scheme base) newline)
   (scheme file)
   (pitch sequence)
   (pitch style)

@@ -21,7 +21,7 @@
 ;; Run from the repository root; the corpus path is relative.
 
 (import
-  (scheme base)
+  (except (scheme base) newline)
   (scheme file)
   (scheme read)
   (scheme write)

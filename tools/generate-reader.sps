@@ -285,7 +285,13 @@
       (reject 'generate-reader "reader import set is outside the closed mapping" import-form))
     `(define-library (pitch reader)
        ,export-form
+       ;; Emit 0.18.0 keeps (scheme base) and (scheme char) to R7RS-small and
+       ;; moved its extensions to (emit base) and (emit char). Both are imported
+       ;; by name: (emit base) also exports fold-left, which would collide with
+       ;; (pitch sequence)'s.
        (import (scheme base)
+               (only (emit base) list->bytevector)
+               (only (emit char) char-general-category)
                (scheme char)
                (pitch error)
                (pitch sequence)

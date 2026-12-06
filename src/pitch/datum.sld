@@ -34,6 +34,7 @@
 (export cst->datum)
 (import
   (scheme base)
+  (only (emit base) list->bytevector)
   (scheme cxr)
   (pitch cst)
   (pitch diagnostic)

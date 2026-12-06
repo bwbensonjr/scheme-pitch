@@ -14,7 +14,7 @@
 ;; degrade silently to the generic shape -- so an untested entry is one nobody
 ;; has seen work.
 (import
-  (scheme base)
+  (except (scheme base) newline)
   (pitch parse)
   (pitch print)
   (pitch cst)

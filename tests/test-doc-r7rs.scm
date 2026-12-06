@@ -16,7 +16,7 @@
 ;; text for line endings, and it disagrees with pitch on `flatten`. See the
 ;; DIVERGENCE note in src/pitch/doc.sld.
 (import
-  (scheme base)
+  (except (scheme base) newline)
   (pitch doc)
   (pitch cost)
   (pitch layout)
